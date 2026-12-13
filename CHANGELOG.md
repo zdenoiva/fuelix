@@ -3,6 +3,10 @@
 Všetky podstatné zmeny Fuelixu. Formát vychádza z [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/),
 verzie sa riadia [SemVer](https://semver.org/lang/sk/).
 
+## [0.7.1] - 2026-12-13
+
+- Opravená duplicitná položka „Spustiť sprievodcu“ v Nastaveniach.
+
 ## [0.7.0] - 2026-12-13
 
 - Sprievodca prvým spustením v piatich krokoch: jazyk a mena, auto, pripomienky, záloha heslom, hotovo.

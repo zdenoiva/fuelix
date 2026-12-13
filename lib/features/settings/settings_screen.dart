@@ -514,20 +514,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     await _loadBackupPrefs();
                   },
                 ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.auto_awesome_outlined),
-                  title: Text(context.t('settings.wizard')),
-                  subtitle: Text(context.t('settings.wizardHint')),
-                  onTap: () async {
-                    await Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const OnboardingScreen(manual: true),
-                      ),
-                    );
-                    await _loadBackupPrefs();
-                  },
-                ),
                 TextButton.icon(
                   onPressed: _rescheduleNotifications,
                   icon: const Icon(Icons.notifications_outlined),
