@@ -22,7 +22,7 @@ TRIM_W, TRIM_H = 55.0, 85.0
 BLEED = 3.0
 W = round((TRIM_W + 2 * BLEED) * PX)
 H = round((TRIM_H + 2 * BLEED) * PX)
-OFF = BLEED * PX
+OFF = round(BLEED * PX)
 
 BG_TOP = (5, 16, 12)
 BG_BOTTOM = (8, 34, 25)
@@ -39,7 +39,13 @@ FONT_BOLD = FONT_DIR / "segoeuib.ttf"
 
 
 def mm(value: float) -> int:
+    """Size in pixels (no bleed offset)."""
     return round(value * PX)
+
+
+def pos(value: float) -> int:
+    """Position in trim coordinates (3 mm bleed included)."""
+    return OFF + round(value * PX)
 
 
 def font(path: Path, size_mm: float) -> ImageFont.FreeTypeFont:
@@ -49,7 +55,7 @@ def font(path: Path, size_mm: float) -> ImageFont.FreeTypeFont:
 
 def text(image, xy, value, fnt, fill, anchor="la"):
     ImageDraw.Draw(image).text(
-        (mm(xy[0]), mm(xy[1])), value, font=fnt, fill=fill, anchor=anchor
+        (pos(xy[0]), pos(xy[1])), value, font=fnt, fill=fill, anchor=anchor
     )
 
 
@@ -75,7 +81,7 @@ def background() -> Image.Image:
 
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
-    cx, cy = mm(48), mm(88)
+    cx, cy = pos(48), pos(88)
     radius = mm(52)
     steps = 40
     for i in range(steps, 0, -1):
@@ -127,54 +133,80 @@ def main() -> None:
     center_x = TRIM_W / 2
 
     # App icon, centered.
-    icon_size = mm(13.5)
+    icon_size = mm(12.5)
     icon = app_icon(icon_size)
-    card.alpha_composite(icon, (mm(center_x) - icon_size // 2, mm(6.0)))
+    card.alpha_composite(
+        icon,
+        (pos(center_x) - icon_size // 2, pos(5.8)),
+    )
 
     # Wordmark and tagline.
     text(
         card,
-        (center_x, 21.0),
+        (center_x, 19.2),
         "Fuelix",
-        font(FONT_BOLD, 8.0),
+        font(FONT_BOLD, 7.4),
         WHITE,
         anchor="ma",
     )
     text(
         card,
-        (center_x, 29.6),
+        (center_x, 28.4),
         "Palivo, servis a pripomienky",
-        font(FONT_REG, 2.5),
+        font(FONT_REG, 2.45),
         MUTED,
+        anchor="ma",
+    )
+
+    # Android badge.
+    badge_w, badge_h = mm(27.0), mm(4.6)
+    badge = rounded((badge_w, badge_h), 2.3, (31, 211, 148, 30))
+    border = ImageDraw.Draw(badge)
+    border.rounded_rectangle(
+        [0, 0, badge_w - 1, badge_h - 1],
+        radius=round(2.3 * PX),
+        outline=(31, 211, 148, 120),
+        width=max(1, mm(0.12)),
+    )
+    card.alpha_composite(
+        badge,
+        (pos(center_x) - badge_w // 2, pos(31.8)),
+    )
+    text(
+        card,
+        (center_x, 33.05),
+        "Android aplikácia",
+        font(FONT_SEMI, 2.05),
+        GREEN,
         anchor="ma",
     )
 
     # Feature lines.
     text(
         card,
-        (center_x, 34.2),
+        (center_x, 38.8),
         "Tankovanie · Servis · Štatistiky",
-        font(FONT_REG, 2.35),
+        font(FONT_REG, 2.3),
         TEXT,
         anchor="ma",
     )
     text(
         card,
-        (center_x, 38.4),
-        "Záloha · Pripomienky · Offline",
-        font(FONT_REG, 2.35),
+        (center_x, 42.8),
+        "Skenovanie bločkov · Pripomienky",
+        font(FONT_REG, 2.3),
         TEXT,
         anchor="ma",
     )
 
     # QR tile.
-    tile_mm = 30.0
-    tile = rounded((mm(tile_mm), mm(tile_mm)), 4.0, WHITE + (255,))
-    tx = mm((TRIM_W - tile_mm) / 2)
-    ty = mm(42.6)
+    tile_mm = 27.5
+    tile = rounded((mm(tile_mm), mm(tile_mm)), 3.8, WHITE + (255,))
+    tx = pos((TRIM_W - tile_mm) / 2)
+    ty = pos(46.2)
     card.alpha_composite(tile, (tx, ty))
 
-    qr = qr_image("https://zdenoiva.github.io/fuelix/", mm(24.0))
+    qr = qr_image("https://zdenoiva.github.io/fuelix/", mm(22.4))
     card.alpha_composite(
         qr,
         (tx + (tile.width - qr.width) // 2, ty + (tile.height - qr.height) // 2),
@@ -182,27 +214,27 @@ def main() -> None:
 
     text(
         card,
-        (center_x, 74.9),
+        (center_x, 75.4),
         "Naskenuj a nainštaluj",
-        font(FONT_SEMI, 2.45),
+        font(FONT_SEMI, 2.4),
         TEXT,
         anchor="ma",
     )
     text(
         card,
-        (center_x, 79.2),
+        (center_x, 79.6),
         "zdenoiva.github.io/fuelix",
-        font(FONT_SEMI, 2.55),
+        font(FONT_SEMI, 2.5),
         GREEN,
         anchor="ma",
     )
 
     trimmed = card.crop(
         (
-            round(OFF),
-            round(OFF),
-            round(OFF + TRIM_W * PX),
-            round(OFF + TRIM_H * PX),
+            OFF,
+            OFF,
+            OFF + round(TRIM_W * PX),
+            OFF + round(TRIM_H * PX),
         )
     )
 
