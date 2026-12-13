@@ -1,17 +1,11 @@
 {
-  "version": "0.7.0",
-  "versionCode": 112,
-  "apkUrl": "https://github.com/zdenoiva/fuelix/releases/download/v0.7.0/fuelix-0.7.0.apk",
-  "sha256": "015abaa28cef201de5d9654beb6d0ca8f7473487176bbff6f8c7f2959728d6a6",
+  "version": "0.7.1",
+  "versionCode": 113,
+  "apkUrl": "https://github.com/zdenoiva/fuelix/releases/download/v0.7.1/fuelix-0.7.1.apk",
+  "sha256": "7193239f78be8220eb23c2f39de135a7a6135cababf9d754f5c7d17d09b9872d",
   "size": 121807194,
-  "publishedAt": "2026-12-13T08:07:15Z",
+  "publishedAt": "2026-12-13T10:57:21Z",
   "changelog": [
-    "Sprievodca prvým spustením v piatich krokoch: jazyk a mena, auto, pripomienky, záloha heslom, hotovo.",
-    "Jazyk a mena: čeština → CZK, ostatné → EUR; ručná zmena meny sa už neprepisuje.",
-    "Auto: ručné pridanie (názov, značka, model, EČV, palivo, nádrž, stav km) alebo import z Fuelia; auto sa hneď nastaví ako obľúbené.",
-    "Pripomienky: STK a olej podľa dátumu poslednej udalosti, poistenie 1. 1., pneumatiky 1. 4. a 1. 10.; notifikácie sa pýtajú až v tomto kroku.",
-    "Záloha: heslo sa uloží do Keystore, prvá záloha sa hneď uloží do Downloads/Fuelix bez pýtania a ďalšie raz denne. Cieľ sa dá zmeniť v Nastaveniach a vrátiť na predvolený.",
-    "Nastavenia: cieľ zálohy, posledná záloha, manuálne spustenie sprievodcu.",
-    "Widget TANKUJ sa dá pripnúť priamo z posledného kroku."
+    "Opravená duplicitná položka „Spustiť sprievodcu“ v Nastaveniach."
   ]
 }
