@@ -1,6 +1,7 @@
-"""Generates a printable Fuelix business card (85 x 55 mm) with a QR code."""
+"""Generates a portrait Fuelix business card (55 x 85 mm) with the app icon."""
 
 import io
+import sys
 from pathlib import Path
 
 import segno
@@ -9,14 +10,16 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "print"
 OUT.mkdir(exist_ok=True)
+sys.path.insert(0, str(ROOT / "tool"))
+
+from make_icon import draw_pump as icon_pump, gradient as icon_gradient  # noqa: E402
 
 DPI = 300
-SS = 2  # supersampling factor
-PX = DPI / 25.4 * SS  # pixels per millimetre on the working canvas
+SS = 2
+PX = DPI / 25.4 * SS
 
-TRIM_W, TRIM_H = 85.0, 55.0
+TRIM_W, TRIM_H = 55.0, 85.0
 BLEED = 3.0
-
 W = round((TRIM_W + 2 * BLEED) * PX)
 H = round((TRIM_H + 2 * BLEED) * PX)
 OFF = BLEED * PX
@@ -24,9 +27,9 @@ OFF = BLEED * PX
 BG_TOP = (5, 16, 12)
 BG_BOTTOM = (8, 34, 25)
 GREEN = (31, 211, 148)
-GREEN_DARK = (14, 159, 110)
 WHITE = (255, 255, 255)
 MUTED = (150, 182, 168)
+TEXT = (206, 231, 220)
 QR_DARK = (7, 35, 26)
 
 FONT_DIR = Path(r"C:\Windows\Fonts")
@@ -40,24 +43,19 @@ def mm(value: float) -> int:
 
 
 def font(path: Path, size_mm: float) -> ImageFont.FreeTypeFont:
+    path = path if path.exists() else FONT_BOLD
     return ImageFont.truetype(str(path), mm(size_mm))
 
 
-def fit_font(path: Path, size_mm: float) -> ImageFont.FreeTypeFont:
-    if path.exists():
-        return ImageFont.truetype(str(path), mm(size_mm))
-    return ImageFont.truetype(str(FONT_BOLD), mm(size_mm))
-
-
 def text(image, xy, value, fnt, fill, anchor="la"):
-    draw = ImageDraw.Draw(image)
-    draw.text((mm(xy[0]), mm(xy[1])), value, font=fnt, fill=fill, anchor=anchor)
+    ImageDraw.Draw(image).text(
+        (mm(xy[0]), mm(xy[1])), value, font=fnt, fill=fill, anchor=anchor
+    )
 
 
 def rounded(size, radius_mm, fill):
     image = Image.new("RGBA", (round(size[0]), round(size[1])), (0, 0, 0, 0))
-    d = ImageDraw.Draw(image)
-    d.rounded_rectangle(
+    ImageDraw.Draw(image).rounded_rectangle(
         [0, 0, round(size[0]) - 1, round(size[1]) - 1],
         radius=round(radius_mm * PX),
         fill=fill,
@@ -75,88 +73,34 @@ def background() -> Image.Image:
         )
         draw.line([(0, y), (W, y)], fill=color)
 
-    # Soft green glow bottom-right.
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
-    cx, cy = mm(76), mm(62)
-    radius = mm(46)
+    cx, cy = mm(48), mm(88)
+    radius = mm(52)
     steps = 40
     for i in range(steps, 0, -1):
         r = radius * i / steps
-        alpha = int(26 * (1 - i / steps) ** 1.6)
+        alpha = int(24 * (1 - i / steps) ** 1.6)
         gd.ellipse(
             [cx - r, cy - r, cx + r, cy + r],
             fill=(31, 211, 148, alpha),
         )
-    glow = glow.filter(ImageFilter.GaussianBlur(mm(6)))
-    image = Image.alpha_composite(image.convert("RGBA"), glow)
-    return image
+    glow = glow.filter(ImageFilter.GaussianBlur(mm(7)))
+    return Image.alpha_composite(image.convert("RGBA"), glow)
 
 
-def draw_pump(image: Image.Image, box, scale: float = 1.0, color=WHITE):
-    """White fuel pump mark: body, display, hose and base."""
-    draw = ImageDraw.Draw(image)
-    cx = (box[0] + box[2]) / 2
-    cy = (box[1] + box[3]) / 2
-    unit = min(box[2] - box[0], box[3] - box[1]) * scale
-
-    body_w = unit * 0.40
-    body_h = unit * 0.56
-    left = cx - body_w * 0.62
-    top = cy - body_h * 0.50
-    right = left + body_w
-    bottom = top + body_h
-    radius = unit * 0.075
-    stroke = max(2, round(unit * 0.065))
-
-    # Hose and nozzle.
-    nozzle_x = right + unit * 0.17
-    draw.line(
-        [
-            (right, top + unit * 0.08),
-            (nozzle_x, top + unit * 0.12),
-            (nozzle_x, bottom - unit * 0.18),
-            (right + unit * 0.02, bottom - unit * 0.10),
-        ],
-        fill=color,
-        width=stroke,
-        joint="curve",
+def app_icon(size_px: int) -> Image.Image:
+    """The exact launcher artwork: green gradient + white pump."""
+    icon = icon_gradient(size_px).convert("RGBA")
+    icon_pump(icon, scale=0.92)
+    mask = Image.new("L", (size_px, size_px), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [0, 0, size_px - 1, size_px - 1],
+        radius=round(size_px * 0.225),
+        fill=255,
     )
-    draw.rounded_rectangle(
-        [nozzle_x - unit * 0.055, top + unit * 0.01,
-         nozzle_x + unit * 0.055, top + unit * 0.12],
-        radius=unit * 0.03,
-        fill=color,
-    )
-
-    # Body.
-    draw.rounded_rectangle(
-        [left, top, right, bottom], radius=radius, fill=color
-    )
-
-    # Display window.
-    draw.rounded_rectangle(
-        [
-            left + unit * 0.10,
-            top + unit * 0.13,
-            right - unit * 0.10,
-            top + unit * 0.30,
-        ],
-        radius=unit * 0.025,
-        fill=(11, 90, 66),
-    )
-
-    # Base plate.
-    draw.rounded_rectangle(
-        [
-            left - unit * 0.03,
-            bottom + unit * 0.01,
-            right + unit * 0.03,
-            bottom + unit * 0.055,
-        ],
-        radius=unit * 0.02,
-        fill=color,
-    )
+    icon.putalpha(mask)
+    return icon
 
 
 def qr_image(url: str, target_px: int) -> Image.Image:
@@ -175,101 +119,97 @@ def qr_image(url: str, target_px: int) -> Image.Image:
     buffer.seek(0)
     image = Image.open(buffer).convert("RGBA")
     size = module_px * modules
-    image = image.resize((size, size), Image.NEAREST)
-    return image
+    return image.resize((size, size), Image.NEAREST)
 
 
 def main() -> None:
     card = background()
+    center_x = TRIM_W / 2
 
-    # Logo tile.
-    tile_size = mm(12.5)
-    tile = rounded((tile_size, tile_size), 3.2, GREEN + (255,))
-    tx, ty = mm(7), mm(7.5)
-    card.alpha_composite(tile, (tx, ty))
-    draw_pump(card, (tx, ty, tx + tile_size, ty + tile_size), scale=0.58)
+    # App icon, centered.
+    icon_size = mm(13.5)
+    icon = app_icon(icon_size)
+    card.alpha_composite(icon, (mm(center_x) - icon_size // 2, mm(6.0)))
 
     # Wordmark and tagline.
-    text(card, (22.5, 7.0), "Fuelix", fit_font(FONT_BOLD, 7.6), WHITE)
     text(
         card,
-        (22.7, 16.6),
+        (center_x, 21.0),
+        "Fuelix",
+        font(FONT_BOLD, 8.0),
+        WHITE,
+        anchor="ma",
+    )
+    text(
+        card,
+        (center_x, 29.6),
         "Palivo, servis a pripomienky",
-        font(FONT_REG, 2.55),
-        MUTED,
-    )
-
-    # Divider.
-    d = ImageDraw.Draw(card)
-    d.rounded_rectangle(
-        [mm(7), mm(25.5), mm(20), mm(26.1)],
-        radius=mm(0.3),
-        fill=GREEN,
-    )
-
-    # Feature line.
-    text(
-        card,
-        (7, 30.2),
-        "Tankovanie · Servis · Štatistiky",
         font(FONT_REG, 2.5),
-        (206, 231, 220),
-    )
-    text(
-        card,
-        (7, 35.2),
-        "Záloha · Pripomienky · Offline",
-        font(FONT_REG, 2.5),
-        (206, 231, 220),
-    )
-
-    # URL.
-    text(
-        card,
-        (7, 45.5),
-        "zdenoiva.github.io/fuelix",
-        fit_font(FONT_SEMI, 2.55),
-        GREEN,
-    )
-    text(
-        card,
-        (7, 50.4),
-        "Android · zadarmo",
-        font(FONT_REG, 2.2),
         MUTED,
-    )
-
-    # QR tile.
-    qr_tile_mm = 27.0
-    qr_tile = rounded((mm(qr_tile_mm), mm(qr_tile_mm)), 3.6, WHITE + (255,))
-    qx, qy = mm(56.5), mm(7.5)
-    card.alpha_composite(qr_tile, (qx, qy))
-
-    qr_target = mm(20.5)
-    qr = qr_image("https://zdenoiva.github.io/fuelix/", qr_target)
-    qr_x = qx + (qr_tile.width - qr.width) // 2
-    qr_y = qy + (qr_tile.height - qr.height) // 2
-    card.alpha_composite(qr, (qr_x, qr_y))
-
-    # Caption under the QR.
-    text(
-        card,
-        (56.5 + qr_tile_mm / 2, 36.4),
-        "Naskenuj a nainštaluj",
-        fit_font(FONT_SEMI, 2.35),
-        (206, 231, 220),
         anchor="ma",
     )
 
-    # Trim to final size.
-    trimmed = card.crop(
-        (round(OFF), round(OFF), round(OFF + TRIM_W * PX), round(OFF + TRIM_H * PX))
+    # Feature lines.
+    text(
+        card,
+        (center_x, 34.2),
+        "Tankovanie · Servis · Štatistiky",
+        font(FONT_REG, 2.35),
+        TEXT,
+        anchor="ma",
+    )
+    text(
+        card,
+        (center_x, 38.4),
+        "Záloha · Pripomienky · Offline",
+        font(FONT_REG, 2.35),
+        TEXT,
+        anchor="ma",
     )
 
-    bleed_png = OUT / "fuelix-card-85x55-bleed.png"
-    bleed_pdf = OUT / "fuelix-card-85x55-bleed.pdf"
-    trim_png = OUT / "fuelix-card-85x55.png"
-    trim_pdf = OUT / "fuelix-card-85x55.pdf"
+    # QR tile.
+    tile_mm = 30.0
+    tile = rounded((mm(tile_mm), mm(tile_mm)), 4.0, WHITE + (255,))
+    tx = mm((TRIM_W - tile_mm) / 2)
+    ty = mm(42.6)
+    card.alpha_composite(tile, (tx, ty))
+
+    qr = qr_image("https://zdenoiva.github.io/fuelix/", mm(24.0))
+    card.alpha_composite(
+        qr,
+        (tx + (tile.width - qr.width) // 2, ty + (tile.height - qr.height) // 2),
+    )
+
+    text(
+        card,
+        (center_x, 74.9),
+        "Naskenuj a nainštaluj",
+        font(FONT_SEMI, 2.45),
+        TEXT,
+        anchor="ma",
+    )
+    text(
+        card,
+        (center_x, 79.2),
+        "zdenoiva.github.io/fuelix",
+        font(FONT_SEMI, 2.55),
+        GREEN,
+        anchor="ma",
+    )
+
+    trimmed = card.crop(
+        (
+            round(OFF),
+            round(OFF),
+            round(OFF + TRIM_W * PX),
+            round(OFF + TRIM_H * PX),
+        )
+    )
+
+    bleed_png = OUT / "fuelix-card-55x85-bleed.png"
+    bleed_pdf = OUT / "fuelix-card-55x85-bleed.pdf"
+    trim_png = OUT / "fuelix-card-55x85.png"
+    trim_pdf = OUT / "fuelix-card-55x85.pdf"
 
     card = card.resize((W // SS, H // SS), Image.LANCZOS)
     card.convert("RGB").save(bleed_png, dpi=(DPI, DPI))
@@ -281,10 +221,8 @@ def main() -> None:
     trimmed.convert("RGB").save(trim_png, dpi=(DPI, DPI))
     trimmed.convert("RGB").save(trim_pdf, "PDF", resolution=DPI)
 
-    print("written:", bleed_png)
-    print("written:", bleed_pdf)
-    print("written:", trim_png)
-    print("written:", trim_pdf)
+    for path in (bleed_png, bleed_pdf, trim_png, trim_pdf):
+        print("written:", path)
 
 
 if __name__ == "__main__":
