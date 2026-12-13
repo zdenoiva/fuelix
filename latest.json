@@ -1,14 +1,17 @@
 {
-  "version": "0.6.1",
-  "versionCode": 111,
-  "apkUrl": "https://github.com/zdenoiva/fuelix/releases/download/v0.6.1/fuelix-0.6.1.apk",
-  "sha256": "225cb6aca008f85b9eb616436de99d73263a3641123b077e04f18e6d43aa9096",
-  "size": 121528590,
-  "publishedAt": "2026-11-14T13:16:22Z",
+  "version": "0.7.0",
+  "versionCode": 112,
+  "apkUrl": "https://github.com/zdenoiva/fuelix/releases/download/v0.7.0/fuelix-0.7.0.apk",
+  "sha256": "015abaa28cef201de5d9654beb6d0ca8f7473487176bbff6f8c7f2959728d6a6",
+  "size": 121807194,
+  "publishedAt": "2026-12-13T08:07:15Z",
   "changelog": [
-    "Opravené čítanie cien z eKasy: pole `price` je celková cena riadku, nie jednotková. Z 46,19 l a 75,01 € sa teraz správne počíta 1,624 €/l a poznámka výdavku ukáže 46,2× 1,62 € = 75,01 €.",
-    "Pri odchode z rozpísaného tankovania alebo výdavku sa appka spýta, či údaje zahodiť.",
-    "Ak bola appka na pozadí dlhšie ako 15 minút, po návrate sa otvorí domovská obrazovka namiesto rozpracovanej stránky.",
-    "Dátum z bločku sa doplní aj vtedy, keď sa bloček naskenuje až vo formulári."
+    "Sprievodca prvým spustením v piatich krokoch: jazyk a mena, auto, pripomienky, záloha heslom, hotovo.",
+    "Jazyk a mena: čeština → CZK, ostatné → EUR; ručná zmena meny sa už neprepisuje.",
+    "Auto: ručné pridanie (názov, značka, model, EČV, palivo, nádrž, stav km) alebo import z Fuelia; auto sa hneď nastaví ako obľúbené.",
+    "Pripomienky: STK a olej podľa dátumu poslednej udalosti, poistenie 1. 1., pneumatiky 1. 4. a 1. 10.; notifikácie sa pýtajú až v tomto kroku.",
+    "Záloha: heslo sa uloží do Keystore, prvá záloha sa hneď uloží do Downloads/Fuelix bez pýtania a ďalšie raz denne. Cieľ sa dá zmeniť v Nastaveniach a vrátiť na predvolený.",
+    "Nastavenia: cieľ zálohy, posledná záloha, manuálne spustenie sprievodcu.",
+    "Widget TANKUJ sa dá pripnúť priamo z posledného kroku."
   ]
 }
