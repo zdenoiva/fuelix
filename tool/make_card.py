@@ -256,6 +256,92 @@ def main() -> None:
     for path in (bleed_png, bleed_pdf, trim_png, trim_pdf):
         print("written:", path)
 
+    make_sheet()
+
+
+def make_sheet() -> None:
+    """A4 sheet with nine cards and crop marks for cutting."""
+    src = Image.open(OUT / "fuelix-card-55x85-bleed.png").convert("RGB")
+    mm_px = DPI / 25.4
+    page = Image.new("RGB", (round(210 * mm_px), round(297 * mm_px)), "white")
+    draw = ImageDraw.Draw(page)
+
+    gutter = 10.0
+    cols, rows = 3, 3
+    content_w = cols * TRIM_W + (cols - 1) * gutter
+    content_h = rows * TRIM_H + (rows - 1) * gutter
+    x0 = (210 - content_w) / 2
+    y0 = (297 - content_h) / 2
+
+    positions: list[tuple[float, float]] = []
+    for row in range(rows):
+        for col in range(cols):
+            x = x0 + col * (TRIM_W + gutter)
+            y = y0 + row * (TRIM_H + gutter)
+            positions.append((x, y))
+            page.paste(
+                src,
+                (
+                    round((x - BLEED) * mm_px),
+                    round((y - BLEED) * mm_px),
+                ),
+            )
+
+    mark_color = (105, 105, 105)
+    offset = 1.5
+    length = 3.0
+    width = max(1, round(0.18 * mm_px))
+
+    def mark(cx: float, cy: float, dx: int, dy: int) -> None:
+        if dx:
+            draw.line(
+                [
+                    (round((cx + dx * offset) * mm_px), round(cy * mm_px)),
+                    (
+                        round((cx + dx * (offset + length)) * mm_px),
+                        round(cy * mm_px),
+                    ),
+                ],
+                fill=mark_color,
+                width=width,
+            )
+        if dy:
+            draw.line(
+                [
+                    (round(cx * mm_px), round((cy + dy * offset) * mm_px)),
+                    (
+                        round(cx * mm_px),
+                        round((cy + dy * (offset + length)) * mm_px),
+                    ),
+                ],
+                fill=mark_color,
+                width=width,
+            )
+
+    for x, y in positions:
+        mark(x, y, -1, -1)
+        mark(x + TRIM_W, y, 1, -1)
+        mark(x, y + TRIM_H, -1, 1)
+        mark(x + TRIM_W, y + TRIM_H, 1, 1)
+
+    footer_font = ImageFont.truetype(str(FONT_REG), round(2.3 * mm_px))
+    draw.text(
+        (page.width / 2, (297 - 4) * mm_px),
+        "Fuelix · vizitky 55 × 85 mm · 9 ks",
+        font=footer_font,
+        fill=(150, 150, 150),
+        anchor="ms",
+    )
+
+    pdf = OUT / "fuelix-cards-a4-sheet.pdf"
+    png = OUT / "fuelix-cards-a4-sheet.png"
+    preview = OUT / "fuelix-cards-a4-preview.png"
+    page.save(png, dpi=(DPI, DPI))
+    page.save(pdf, "PDF", resolution=DPI)
+    page.resize((page.width // 2, page.height // 2), Image.LANCZOS).save(preview)
+    for path in (pdf, png, preview):
+        print("written:", path)
+
 
 if __name__ == "__main__":
     main()
