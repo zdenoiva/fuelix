@@ -133,33 +133,33 @@ def main() -> None:
     center_x = TRIM_W / 2
 
     # App icon, centered.
-    icon_size = mm(12.5)
+    icon_size = mm(12.0)
     icon = app_icon(icon_size)
     card.alpha_composite(
         icon,
-        (pos(center_x) - icon_size // 2, pos(5.8)),
+        (pos(center_x) - icon_size // 2, pos(5.5)),
     )
 
     # Wordmark and tagline.
     text(
         card,
-        (center_x, 19.2),
+        (center_x, 24.7),
         "Fuelix",
-        font(FONT_BOLD, 7.4),
+        font(FONT_BOLD, 7.0),
         WHITE,
-        anchor="ma",
+        anchor="ms",
     )
     text(
         card,
-        (center_x, 28.4),
+        (center_x, 28.7),
         "Palivo, servis a pripomienky",
         font(FONT_REG, 2.45),
         MUTED,
-        anchor="ma",
+        anchor="ms",
     )
 
     # Android badge.
-    badge_w, badge_h = mm(27.0), mm(4.6)
+    badge_w, badge_h = mm(24.5), mm(4.4)
     badge = rounded((badge_w, badge_h), 2.3, (31, 211, 148, 30))
     border = ImageDraw.Draw(badge)
     border.rounded_rectangle(
@@ -170,43 +170,43 @@ def main() -> None:
     )
     card.alpha_composite(
         badge,
-        (pos(center_x) - badge_w // 2, pos(31.8)),
+        (pos(center_x) - badge_w // 2, pos(32.2)),
     )
     text(
         card,
-        (center_x, 33.05),
+        (center_x, 35.1),
         "Android aplikácia",
         font(FONT_SEMI, 2.05),
         GREEN,
-        anchor="ma",
+        anchor="ms",
     )
 
     # Feature lines.
     text(
         card,
-        (center_x, 38.8),
+        (center_x, 40.5),
         "Tankovanie · Servis · Štatistiky",
         font(FONT_REG, 2.3),
         TEXT,
-        anchor="ma",
+        anchor="ms",
     )
     text(
         card,
-        (center_x, 42.8),
+        (center_x, 44.3),
         "Skenovanie bločkov · Pripomienky",
         font(FONT_REG, 2.3),
         TEXT,
-        anchor="ma",
+        anchor="ms",
     )
 
     # QR tile.
-    tile_mm = 27.5
+    tile_mm = 25.5
     tile = rounded((mm(tile_mm), mm(tile_mm)), 3.8, WHITE + (255,))
     tx = pos((TRIM_W - tile_mm) / 2)
-    ty = pos(46.2)
+    ty = pos(46.5)
     card.alpha_composite(tile, (tx, ty))
 
-    qr = qr_image("https://zdenoiva.github.io/fuelix/", mm(22.4))
+    qr = qr_image("https://zdenoiva.github.io/fuelix/", mm(20.4))
     card.alpha_composite(
         qr,
         (tx + (tile.width - qr.width) // 2, ty + (tile.height - qr.height) // 2),
@@ -218,15 +218,15 @@ def main() -> None:
         "Naskenuj a nainštaluj",
         font(FONT_SEMI, 2.4),
         TEXT,
-        anchor="ma",
+        anchor="ms",
     )
     text(
         card,
-        (center_x, 79.6),
+        (center_x, 79.7),
         "zdenoiva.github.io/fuelix",
         font(FONT_SEMI, 2.5),
         GREEN,
-        anchor="ma",
+        anchor="ms",
     )
 
     trimmed = card.crop(
