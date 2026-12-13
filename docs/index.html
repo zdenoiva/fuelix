@@ -90,6 +90,8 @@
   .step p { margin: 2px 0 0; color: var(--muted); font-size: 0.88rem; }
   footer { border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--muted); font-size: 0.84rem; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   footer a { color: var(--muted); }
+  footer .print-link { flex-basis: 100%; margin-top: 6px; font-size: 0.72rem; opacity: 0.75; }
+  footer .print-link a { text-decoration: underline; text-underline-offset: 2px; }
   @media (max-width: 820px) {
     .hero { grid-template-columns: 1fr; padding-top: 20px; }
     .phone { order: -1; }
@@ -216,6 +218,7 @@
   <footer>
     <span>© <span id="year">2026</span> Fuelix · zdenoiva</span>
     <span><a href="https://github.com/zdenoiva/fuelix">GitHub</a> · <a href="https://github.com/zdenoiva/fuelix/releases">Releases</a> · <a href="https://github.com/zdenoiva/fuelix/blob/main/CHANGELOG.md">Zmeny</a></span>
+    <span class="print-link"><a href="https://github.com/zdenoiva/fuelix/raw/main/print/fuelix-cards-a4-sheet.pdf">Vizitky na tlač (PDF)</a></span>
   </footer>
 </div>
 <script>
