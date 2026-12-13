@@ -31,13 +31,18 @@ class NotificationService {
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     const settings = InitializationSettings(android: android);
     await _plugin.initialize(settings: settings);
+    _ready = true;
+  }
 
+  /// Asks for the notification permission exactly when it makes sense: in the
+  /// setup wizard or when the user creates a reminder, never at app start.
+  Future<void> ensurePermission() async {
+    await init();
     final androidPlugin = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
     await androidPlugin?.requestNotificationsPermission();
-    _ready = true;
   }
 
   Future<void> schedule(Reminder reminder) async {

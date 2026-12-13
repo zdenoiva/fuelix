@@ -1,8 +1,15 @@
 package sk.zdenoiva.fuelix
 
 import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -42,6 +49,15 @@ class MainActivity : FlutterActivity() {
         backupChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "pickTarget" -> startPickTarget(result)
+                "writeDefault" -> {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    if (bytes == null) {
+                        result.error("bad_args", "Missing bytes", null)
+                        return@setMethodCallHandler
+                    }
+                    result.success(writeDefaultBackup(bytes))
+                }
+                "pinWidget" -> result.success(pinWidget())
                 "writeTarget" -> {
                     val uri = call.argument<String>("uri")
                     val bytes = call.argument<ByteArray>("bytes")
@@ -80,6 +96,76 @@ class MainActivity : FlutterActivity() {
         // Consume the action so reopening the app from recents does not start
         // the scanner again.
         if (pendingScan) intent?.action = null
+    }
+
+    private fun pinWidget(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val manager = AppWidgetManager.getInstance(this)
+        if (!manager.isRequestPinAppWidgetSupported) return false
+        val provider = ComponentName(this, FuelixWidgetProvider::class.java)
+        return manager.requestPinAppWidget(provider, null, null)
+    }
+
+    /** Writes the encrypted backup to Download/Fuelix without any picker. */
+    private fun writeDefaultBackup(bytes: ByteArray): String? {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val collection = MediaStore.Downloads.getContentUri(
+                    MediaStore.VOLUME_EXTERNAL_PRIMARY,
+                )
+                val relative = Environment.DIRECTORY_DOWNLOADS + "/Fuelix"
+                val name = "fuelix-backup.fuelix"
+                val selection =
+                    "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND " +
+                        "${MediaStore.MediaColumns.RELATIVE_PATH}=?"
+                val args = arrayOf(name, "$relative/")
+
+                var uri: Uri? = contentResolver.query(
+                    collection,
+                    arrayOf(MediaStore.MediaColumns._ID),
+                    selection,
+                    args,
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        ContentUris.withAppendedId(collection, cursor.getLong(0))
+                    } else {
+                        null
+                    }
+                }
+
+                if (uri == null) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                        put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, relative)
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    uri = contentResolver.insert(collection, values) ?: return null
+                    contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    val done = ContentValues().apply {
+                        put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    }
+                    contentResolver.update(uri, done, null, null)
+                } else {
+                    contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
+                }
+                uri.toString()
+            } else {
+                val dir = java.io.File(
+                    Environment.getExternalStoragePublicDirectory(
+                        Environment.DIRECTORY_DOWNLOADS,
+                    ),
+                    "Fuelix",
+                )
+                if (!dir.exists() && !dir.mkdirs()) return null
+                val file = java.io.File(dir, "fuelix-backup.fuelix")
+                file.writeBytes(bytes)
+                file.absolutePath
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun startPickTarget(result: MethodChannel.Result) {

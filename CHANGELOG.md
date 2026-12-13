@@ -3,6 +3,16 @@
 Všetky podstatné zmeny Fuelixu. Formát vychádza z [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/),
 verzie sa riadia [SemVer](https://semver.org/lang/sk/).
 
+## [0.7.0] - 2026-12-13
+
+- Sprievodca prvým spustením v piatich krokoch: jazyk a mena, auto, pripomienky, záloha heslom, hotovo.
+- Jazyk a mena: čeština → CZK, ostatné → EUR; ručná zmena meny sa už neprepisuje.
+- Auto: ručné pridanie (názov, značka, model, EČV, palivo, nádrž, stav km) alebo import z Fuelia; auto sa hneď nastaví ako obľúbené.
+- Pripomienky: STK a olej podľa dátumu poslednej udalosti, poistenie 1. 1., pneumatiky 1. 4. a 1. 10.; notifikácie sa pýtajú až v tomto kroku.
+- Záloha: heslo sa uloží do Keystore, prvá záloha sa hneď uloží do Downloads/Fuelix bez pýtania a ďalšie raz denne. Cieľ sa dá zmeniť v Nastaveniach a vrátiť na predvolený.
+- Nastavenia: cieľ zálohy, posledná záloha, manuálne spustenie sprievodcu.
+- Widget TANKUJ sa dá pripnúť priamo z posledného kroku.
+
 ## [0.6.1] - 2026-11-14
 
 - Opravené čítanie cien z eKasy: pole `price` je celková cena riadku, nie jednotková. Z 46,19 l a 75,01 € sa teraz správne počíta 1,624 €/l a poznámka výdavku ukáže 46,2× 1,62 € = 75,01 €.

@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'strings_extra.dart';
+
 /// Lightweight runtime translations for Slovak, Czech and English.
 ///
 /// Keys that are missing fall back to English, then to the key itself so the
@@ -27,7 +29,12 @@ class Strings {
     final lang = (languageCode == 'sk' || languageCode == 'cs')
         ? languageCode!
         : 'en';
-    var text = _all[lang]?[key] ?? _all['en']?[key] ?? key;
+    var text =
+        _all[lang]?[key] ??
+        extraStrings[lang]?[key] ??
+        _all['en']?[key] ??
+        extraStrings['en']?[key] ??
+        key;
     if (args != null) {
       args.forEach((name, value) {
         text = text.replaceAll('{$name}', value?.toString() ?? '');

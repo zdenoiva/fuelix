@@ -8,11 +8,31 @@ import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_state.dart';
 import '../data/database.dart';
 import '../util/format.dart';
 import 'backup_crypto.dart';
+import 'backup_settings.dart';
+
+enum BackupStatus { ok, noPassword, failed }
+
+class BackupRunResult {
+  const BackupRunResult({
+    required this.status,
+    this.target = '',
+    this.ran = false,
+  });
+
+  final BackupStatus status;
+  final String target;
+
+  /// False when the daily backup was already done today.
+  final bool ran;
+
+  bool get ok => status == BackupStatus.ok;
+}
 
 class BackupService {
   BackupService._();
@@ -106,8 +126,115 @@ class BackupService {
 
   /// Keeps a rolling local copy of the last five daily backups. This protects
   /// against a lost phone even before OneDrive sign-in is available.
+  static const String _kLastEpoch = 'backup_last_epoch';
+  static const String _kLastAt = 'backup_last_at';
+  static const String _kLastTarget = 'backup_last_target';
+
+  static const String defaultTargetName = 'Downloads/Fuelix';
+
+  /// Runs the daily backup: encrypted when a password exists, to the remembered
+  /// destination or to Downloads/Fuelix. Never throws.
+  static Future<BackupRunResult> runBackup({bool force = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final password = await BackupSettings.password();
+    if (password == null || password.isEmpty) {
+      return const BackupRunResult(status: BackupStatus.noPassword);
+    }
+
+    if (!force) {
+      final last = prefs.getInt(_kLastEpoch) ?? 0;
+      if (DateTime.now().millisecondsSinceEpoch - last <
+          const Duration(hours: 24).inMilliseconds) {
+        return BackupRunResult(
+          status: BackupStatus.ok,
+          target: prefs.getString(_kLastTarget) ?? defaultTargetName,
+          ran: false,
+        );
+      }
+    }
+
+    final bytes = await encryptedBackupBytes(password);
+    var target = defaultTargetName;
+    var ok = false;
+
+    final custom = await BackupSettings.target();
+    if (custom != null) {
+      ok = await BackupTargetService.write(custom.uri, bytes);
+      if (ok) {
+        target = custom.name;
+      } else {
+        // The provider lost its permission – fall back to the default place.
+        await BackupSettings.clearTarget();
+      }
+    }
+
+    if (!ok) {
+      final path = await BackupTargetService.writeDefault(bytes);
+      if (path != null) ok = true;
+    }
+
+    if (!ok) {
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File(p.join(dir.path, 'fuelix-backup.fuelix'));
+      await file.writeAsBytes(bytes);
+      ok = true;
+      target = 'Fuelix';
+    }
+
+    await _writeLocalCopies(bytes);
+
+    if (ok) {
+      final now = DateTime.now();
+      await prefs.setInt(_kLastEpoch, now.millisecondsSinceEpoch);
+      await prefs.setString(_kLastAt, now.toIso8601String());
+      await prefs.setString(_kLastTarget, target);
+    }
+
+    return BackupRunResult(
+      status: ok ? BackupStatus.ok : BackupStatus.failed,
+      target: target,
+      ran: true,
+    );
+  }
+
+  static Future<DateTime?> lastBackupAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_kLastAt);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  static Future<String?> lastBackupTarget() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_kLastTarget);
+  }
+
+  static Future<void> _writeLocalCopies(Uint8List bytes) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final backupDir = Directory(p.join(dir.path, 'backups'));
+    await backupDir.create(recursive: true);
+    final stamp = DateFormat('yyyyMMdd').format(DateTime.now());
+    final file = File(p.join(backupDir.path, 'fuelix-$stamp.fuelix'));
+    await file.writeAsBytes(bytes);
+
+    final files = backupDir
+        .listSync()
+        .whereType<File>()
+        .where((item) => item.path.endsWith('.fuelix'))
+        .toList()
+      ..sort((a, b) => b.path.compareTo(a.path));
+    for (final old in files.skip(5)) {
+      await old.delete();
+    }
+  }
+
   static Future<void> dailyBackup() async {
     try {
+      final password = await BackupSettings.password();
+      if (password != null && password.isNotEmpty) {
+        await runBackup();
+        return;
+      }
+
       final dir = await getApplicationDocumentsDirectory();
       final backupDir = Directory(p.join(dir.path, 'backups'));
       await backupDir.create(recursive: true);

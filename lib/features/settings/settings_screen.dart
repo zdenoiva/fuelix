@@ -1,19 +1,18 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_state.dart';
+import '../../features/onboarding/onboarding_screen.dart';
 import '../../l10n/strings.dart';
 import '../../services/backup_service.dart';
 import '../../services/backup_settings.dart';
 import '../../services/notifications.dart';
 import '../../services/update_service.dart';
+import '../../util/context_format.dart';
 import '../../widgets/common.dart';
 import 'import_screen.dart';
 import 'update_dialog.dart';
@@ -31,6 +30,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _busy = false;
   bool _hasPassword = false;
   BackupTarget? _target;
+  DateTime? _lastBackupAt;
 
   @override
   void initState() {
@@ -42,10 +42,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _loadBackupPrefs() async {
     final hasPassword = await BackupSettings.hasPassword();
     final target = await BackupSettings.target();
+    final lastBackupAt = await BackupService.lastBackupAt();
     if (!mounted) return;
     setState(() {
       _hasPassword = hasPassword;
       _target = target;
+      _lastBackupAt = lastBackupAt;
     });
   }
 
@@ -133,103 +135,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     setState(() => _busy = true);
     try {
-      final bytes = await BackupService.encryptedBackupBytes(password);
-
-      final target = await BackupSettings.target();
-      if (target != null) {
-        final written = await BackupTargetService.write(target.uri, bytes);
-        if (written) {
-          if (mounted) showSnack(context, context.t('backup.created'));
-          return;
-        }
-        await BackupSettings.clearTarget();
-        await _loadBackupPrefs();
-      }
+      final result = await BackupService.runBackup(force: true);
       if (!mounted) return;
-
-      final action = await _showBackupSheet();
-      if (action == null || !mounted) return;
-
-      if (action == 'remember') {
-        final picked = await BackupTargetService.pick();
-        if (picked == null) return;
-        final written = await BackupTargetService.write(picked.uri, bytes);
-        if (!written) {
-          if (mounted) showSnack(context, context.t('backup.writeFailed'));
-          return;
-        }
-        await BackupSettings.setTarget(picked);
-        await _loadBackupPrefs();
-        if (mounted) showSnack(context, context.t('backup.created'));
-        return;
-      }
-
-      final dir = await getTemporaryDirectory();
-      final file = File(p.join(dir.path, 'fuelix-backup.fuelix'));
-      await file.writeAsBytes(bytes);
-
-      if (action == 'file') {
-        final saved = await BackupService.saveFile(
-          file,
-          mimeType: 'application/octet-stream',
+      if (result.ok) {
+        showSnack(
+          context,
+          context.t('backup.createdTo', {'target': result.target}),
         );
-        if (saved && mounted) showSnack(context, context.t('backup.created'));
-      } else if (action == 'share') {
-        await BackupService.shareFile(
-          file,
-          mimeType: 'application/octet-stream',
-        );
-        if (mounted) showSnack(context, context.t('backup.created'));
+      } else {
+        showSnack(context, context.t('backup.error'));
       }
     } catch (_) {
       if (mounted) showSnack(context, context.t('backup.error'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    await _loadBackupPrefs();
   }
 
-  Future<String?> _showBackupSheet() {
-    return showModalBottomSheet<String>(
+  Future<void> _changeTarget() async {
+    final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  sheetContext.t('backup.where'),
-                  style: Theme.of(sheetContext).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ),
             ListTile(
-              leading: const Icon(Icons.bookmark_add_outlined),
-              title: Text(sheetContext.t('backup.rememberTarget')),
-              subtitle: Text(sheetContext.t('backup.rememberTargetHint')),
-              onTap: () => Navigator.of(sheetContext).pop('remember'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.save_alt),
-              title: Text(sheetContext.t('backup.once')),
+              leading: const Icon(Icons.folder_open),
+              title: Text(sheetContext.t('backup.changeTarget')),
               subtitle: Text(sheetContext.t('backup.saveToFileHint')),
-              onTap: () => Navigator.of(sheetContext).pop('file'),
+              onTap: () => Navigator.of(sheetContext).pop('change'),
             ),
-            ListTile(
-              leading: const Icon(Icons.ios_share),
-              title: Text(sheetContext.t('backup.shareTo')),
-              subtitle: Text(sheetContext.t('backup.shareToHint')),
-              onTap: () => Navigator.of(sheetContext).pop('share'),
-            ),
+            if (_target != null)
+              ListTile(
+                leading: const Icon(Icons.restore),
+                title: Text(sheetContext.t('backup.restoreDefault')),
+                onTap: () => Navigator.of(sheetContext).pop('default'),
+              ),
             const SizedBox(height: 8),
           ],
         ),
       ),
     );
+    if (action == 'change') {
+      final picked = await BackupTargetService.pick();
+      if (picked == null) return;
+      await BackupSettings.setTarget(picked);
+      await _loadBackupPrefs();
+      if (mounted) showSnack(context, context.t('backup.locationChanged'));
+    } else if (action == 'default') {
+      final target = _target;
+      if (target != null) await BackupTargetService.release(target.uri);
+      await BackupSettings.clearTarget();
+      await _loadBackupPrefs();
+      if (mounted) showSnack(context, context.t('backup.defaultRestored'));
+    }
   }
 
   Future<void> _changePassword() async {
@@ -245,28 +206,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await BackupSettings.setPassword(value);
     await _loadBackupPrefs();
     if (mounted) showSnack(context, context.t('common.saved'));
-  }
-
-  Future<void> _changeTarget() async {
-    final target = _target;
-    if (target != null) {
-      final ok = await confirmDialog(
-        context,
-        title: context.t('backup.target'),
-        message: context.t('backup.rememberTargetHint'),
-        confirmLabel: context.t('common.remove'),
-      );
-      if (!ok) return;
-      await BackupTargetService.release(target.uri);
-      await BackupSettings.clearTarget();
-      await _loadBackupPrefs();
-      if (mounted) showSnack(context, context.t('backup.targetCleared'));
-      return;
-    }
-    final picked = await BackupTargetService.pick();
-    if (picked == null) return;
-    await BackupSettings.setTarget(picked);
-    await _loadBackupPrefs();
   }
 
   Future<void> _restoreBackup() async {
@@ -331,7 +270,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _rescheduleNotifications() async {
-    await NotificationService.instance.init();
+    await NotificationService.instance.ensurePermission();
     final reminders = await AppState.instance.repo.allReminders();
     await NotificationService.instance.rescheduleAll(
       reminders.where((r) => r.isActive).toList(),
@@ -471,10 +410,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   leading: const Icon(Icons.folder_outlined),
                   title: Text(context.t('backup.target')),
                   subtitle: Text(
-                    _target?.name ?? context.t('backup.targetNone'),
+                    _target?.name ?? context.t('backup.targetDefault'),
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _changeTarget,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.history),
+                  title: Text(context.t('backup.lastBackup')),
+                  subtitle: Text(
+                    _lastBackupAt == null
+                        ? context.t('backup.never')
+                        : context.dateTime(_lastBackupAt!),
+                  ),
                 ),
               ],
             ),
@@ -550,6 +499,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   icon: const Icon(Icons.public),
                   label: const Text('zdenoiva.github.io/fuelix'),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.auto_awesome_outlined),
+                  title: Text(context.t('settings.wizard')),
+                  subtitle: Text(context.t('settings.wizardHint')),
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const OnboardingScreen(manual: true),
+                      ),
+                    );
+                    await _loadBackupPrefs();
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.auto_awesome_outlined),
+                  title: Text(context.t('settings.wizard')),
+                  subtitle: Text(context.t('settings.wizardHint')),
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const OnboardingScreen(manual: true),
+                      ),
+                    );
+                    await _loadBackupPrefs();
+                  },
                 ),
                 TextButton.icon(
                   onPressed: _rescheduleNotifications,

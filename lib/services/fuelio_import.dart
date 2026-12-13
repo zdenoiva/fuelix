@@ -163,6 +163,7 @@ class FuelioPreview {
 
 class FuelioImportResult {
   const FuelioImportResult({
+    required this.vehicleId,
     required this.fillUps,
     required this.expenses,
     required this.reminders,
@@ -170,6 +171,7 @@ class FuelioImportResult {
     required this.duplicates,
   });
 
+  final int vehicleId;
   final int fillUps;
   final int expenses;
   final int reminders;
@@ -498,6 +500,7 @@ class FuelioImporter {
     }
 
     return FuelioImportResult(
+      vehicleId: vehicleId,
       fillUps: fillUps,
       expenses: expenses,
       reminders: reminders,

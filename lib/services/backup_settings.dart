@@ -70,6 +70,26 @@ class BackupTargetService {
     return BackupTarget(uri: uri, name: name);
   }
 
+  /// Writes to `Download/Fuelix/fuelix-backup.fuelix` without any picker.
+  static Future<String?> writeDefault(Uint8List bytes) async {
+    try {
+      return await _channel.invokeMethod<String>('writeDefault', {
+        'bytes': bytes,
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Asks the launcher to pin the TANKUJ widget (Android 8+).
+  static Future<bool> pinWidget() async {
+    try {
+      return await _channel.invokeMethod<bool>('pinWidget') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<bool> write(String uri, Uint8List bytes) async {
     try {
       return await _channel.invokeMethod<bool>('writeTarget', {
